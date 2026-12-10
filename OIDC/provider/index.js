@@ -1,8 +1,12 @@
 import express from "express";
 import path from "node:path";
 import session from "express-session";
-import { pb_k } from "./keys.js";
+import { pb_k, pk_k } from "./keys.js";
+import { importJWK, SignJWT } from "jose";
+import authenticateToken from "./middleware/authenticateToken.js";
+import { access_tokens } from "./storage.js";
 import authorization_code from "./services.js";
+import crypto from "node:crypto";
 import cors from "cors";
 const app = express();
 app.use(express.urlencoded({ extended: true }));
@@ -26,7 +30,7 @@ app.use(
   }),
 );
 const auth_code = new Map();
-
+ 
 const PORT = 8000;
 async function main() {
   app.listen(PORT, () => {
@@ -49,10 +53,11 @@ async function main() {
   });
 
   app.get("/.well-known/jwks.json", (_, res) => {
-    return res.send({
+    return res.json({
       keys: [
         {
           kid: pb_k.kid,
+       
           use: "sig",
           alg: "RS256",
           kty: pb_k.kty,
@@ -156,13 +161,13 @@ async function main() {
 
   // HTTP method used by client to send authorization code should match with backend.
   // that is the reason why we use POST method in /oauth/token
-  app.post("/oauth/token", (req, res) => {
+  app.post("/oauth/token", async(req, res) => {
     const { code, grant_type, client_id, redirect_uri } = req.body;
     console.log("Content-Type:", req.headers["content-type"]);
     console.log("Request body:", req.body);
 
     const stored_code = auth_code.get(code);
-    console.log('stored_code', stored_code)
+    console.log("stored_code", stored_code);
     // const stored_user = stored_code.user;
     const stored_clientid = stored_code.client_id;
     const stored_redirecturl = stored_code.redirect_uri;
@@ -187,28 +192,67 @@ async function main() {
       });
     }
 
-
-    if(grant_type !== "authorization_ code"){
-       return res.status(400).json({
+    if (grant_type !== "authorization_code") {
+      return res.status(400).json({
         message: "incorrect authorization Code",
       });
     }
-    if(client_id !== stored_clientid){
-       return res.status(400).json({
+    if (client_id !== stored_clientid) {
+      return res.status(400).json({
         message: "incorrect client_id",
       });
     }
-    if(redirect_uri !== stored_redirecturl){
-       return res.status(400).json({
+    if (redirect_uri !== stored_redirecturl) {
+      return res.status(400).json({
         message: "incorrect redirect_uri",
       });
     }
     auth_code.delete(code);
-    return res.json({
-      message: "request received",
+
+    // Import the private JWK
+    const privateKey = await importJWK(pk_k, "RS256");
+
+    // Create and sign the ID Token
+    const id_token = await new SignJWT({
+      sub: stored_code.user.email,
+    })
+      .setProtectedHeader({
+        alg: "RS256",
+        kid: pb_k.kid,
+        typ: "JWT",
+      })
+      .setIssuer("http://localhost:8000")
+      .setAudience(client_id)
+      .setIssuedAt()
+      .setExpirationTime("1h")
+      .sign(privateKey);
+
+    const access_token = crypto.randomBytes(32).toString("hex");
+    access_tokens.set(access_token, {
+      user: stored_code.user,
+      client_id,
+      createdAt: Date.now(),
+      expiresAt: Date.now() + 3600 * 1000,
     });
+    return res.json({
+      access_token: access_token,
+      token_type: "Bearer",
+      expires_in: 3600,
+      id_token,
+    });
+
+    // return res.json({
+    //   message: "request received",
+    // });
   });
 
+
+  app.get("/api/profile", authenticateToken, (req, res) => {
+  return res.json({
+    message: "Authenticated successfully",
+    user: req.user,
+  });
+});
 } //main
 
 main();

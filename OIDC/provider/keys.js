@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import { importJWK, SignJWT } from "jose";
 // const kidPath = "./kid.json";
 // let kid;
 
