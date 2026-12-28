@@ -14,12 +14,11 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const { name, email } = await req.json();
-
     if (!name || !email) {
       return NextResponse.json({
-        success: true,
-        msg: "id is missing",
-        status: 201,
+        success: false,
+        msg: "name or email is required!",
+        status: 400,
       });
     }
     const userInfo = await prisma.userInfo.create({ data: { name, email } });
@@ -49,7 +48,10 @@ export async function PATCH(req: NextRequest) {
       where: { id: id },
       data: { email, name },
     });
-    return updateuserInfo;
+    return NextResponse.json(
+      { success: true, data: updateuserInfo },
+      { status: 200 },
+    );
   } catch (error) {
     return NextResponse.json({
       success: false,
@@ -88,7 +90,7 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    const id = await req.json();
+    const { id } = await req.json();
     if (!id) {
       return NextResponse.json({
         success: true,
@@ -98,7 +100,10 @@ export async function DELETE(req: NextRequest) {
     }
 
     const delUserInfo = await prisma.userInfo.delete({ where: { id: id } });
-    return delUserInfo;
+    return NextResponse.json(
+      { success: true, data: delUserInfo },
+      { status: 200 },
+    );
   } catch (error) {
     return NextResponse.json({
       success: false,

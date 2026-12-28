@@ -28,7 +28,7 @@ export default function SignupPage() {
       const res = await fetch("/api/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), email: email.trim() }),
+        body:  JSON.stringify({ name: name.trim(), email: email.trim() }),
       });
 
       const data = await res.json().catch(() => null);
