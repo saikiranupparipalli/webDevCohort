@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-
+import { createNewUser } from "@/actions/user";
 export default function SignupPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -25,27 +25,35 @@ export default function SignupPage() {
 
     setLoading(true);
     try {
-      const res = await fetch("/api/signup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body:  JSON.stringify({ name: name.trim(), email: email.trim() }),
+      // const res = await fetch("/api/signup", {
+      //   method: "POST",
+      //   headers: { "Content-Type": "application/json" },
+      //   body: JSON.stringify({ name: name.trim(), email: email.trim() }),
+      // });
+      // const data = await res.json().catch(() => null);
+      // if (!res.ok || data?.success === false) {
+      //   setStatus({
+      //     type: "error",
+      //     message:
+      //       data?.msg || "Could not create your account. Please try again.",
+      //   });
+      //   return;
+      const data = await createNewUser({
+        name: name.trim(),
+        email: email.trim(),
       });
 
-      const data = await res.json().catch(() => null);
-
-      if (!res.ok || data?.success === false) {
+      if (!data.success) {
         setStatus({
           type: "error",
-          message:
-            data?.msg ||
-            "Could not create your account. Please try again.",
+          message: "could not create account!",
         });
         return;
       }
 
       setStatus({
         type: "success",
-        message: "Account created successfully. Welcome aboard!",
+        message: "Account created successfully.",
       });
       setName("");
       setEmail("");
